@@ -75,14 +75,12 @@ function setupSpeechRecognition() {
     recognition.lang = 'he-IL';
 
     recognition.onstart = () => {
-        console.log('Speech recognition started');
         isRecording = true;
         hideError();
         updateUI();
     };
 
     recognition.onend = () => {
-        console.log('Speech recognition ended, isRecording:', isRecording);
         if (isRecording) {
             try {
                 recognition.start();
@@ -126,11 +124,7 @@ function setupSpeechRecognition() {
     };
 
     recognition.onerror = (event) => {
-        console.error('Speech recognition error:', event.error);
-
-        if (event.error === 'no-speech') {
-            return;
-        }
+        if (event.error === 'no-speech') return;
 
         if (event.error === 'not-allowed') {
             showError('אין הרשאה למיקרופון. לחץ על האייקון בשורת הכתובת כדי לאשר.');
@@ -166,21 +160,14 @@ function setupEventListeners() {
 }
 
 function setupAIEventListeners() {
-    // AI Buttons
     aiStyleBtn.addEventListener('click', () => processWithAI('style'));
     aiSummarizeBtn.addEventListener('click', () => processWithAI('summarize'));
     aiFixBtn.addEventListener('click', () => processWithAI('fix'));
     aiTranslateBtn.addEventListener('click', () => processWithAI('translate'));
     aiTranslateHeBtn.addEventListener('click', () => processWithAI('translateHe'));
     aiCustomBtn.addEventListener('click', () => processWithAI('custom'));
-
-    // Copy AI Result
     copyAiResultBtn.addEventListener('click', () => copyToClipboard(aiResult.textContent));
-
-    // Save API Key
     saveApiKeyBtn.addEventListener('click', saveAISettings);
-
-    // Collapsible settings
     aiSettingsToggle.addEventListener('click', () => {
         aiSettingsToggle.classList.toggle('collapsed');
         aiSettingsContent.classList.toggle('collapsed');
@@ -293,12 +280,8 @@ function saveSettings() {
 // AI Settings
 function loadAISettings() {
     chrome.storage.local.get(['groqApiKey', 'aiModel'], (result) => {
-        if (result.groqApiKey) {
-            groqApiKey.value = result.groqApiKey;
-        }
-        if (result.aiModel) {
-            aiModel.value = result.aiModel;
-        }
+        if (result.groqApiKey) groqApiKey.value = result.groqApiKey;
+        if (result.aiModel) aiModel.value = result.aiModel;
     });
 }
 
@@ -357,12 +340,8 @@ async function processWithAI(action) {
             break;
     }
 
-    // Set loading state
     const buttons = [aiStyleBtn, aiSummarizeBtn, aiFixBtn, aiTranslateBtn, aiTranslateHeBtn, aiCustomBtn];
-    buttons.forEach(btn => {
-        btn.disabled = true;
-        btn.classList.add('loading');
-    });
+    buttons.forEach(btn => { btn.disabled = true; btn.classList.add('loading'); });
     aiResult.textContent = '';
 
     try {
@@ -375,14 +354,8 @@ async function processWithAI(action) {
             body: JSON.stringify({
                 model: model,
                 messages: [
-                    {
-                        role: 'system',
-                        content: 'אתה עוזר כתיבה מקצועי. ענה בעברית אלא אם התבקשת לתרגם לשפה אחרת. היה תמציתי וענייני.'
-                    },
-                    {
-                        role: 'user',
-                        content: prompt
-                    }
+                    { role: 'system', content: 'אתה עוזר כתיבה מקצועי. ענה בעברית אלא אם התבקשת לתרגם לשפה אחרת. היה תמציתי וענייני.' },
+                    { role: 'user', content: prompt }
                 ],
                 temperature: 0.7,
                 max_tokens: 2048
@@ -395,21 +368,14 @@ async function processWithAI(action) {
         }
 
         const data = await response.json();
-        const result = data.choices[0]?.message?.content || 'לא התקבלה תשובה';
-
-        aiResult.textContent = result;
+        aiResult.textContent = data.choices[0]?.message?.content || 'לא התקבלה תשובה';
         showToast('העיבוד הושלם');
-
     } catch (error) {
         console.error('AI Error:', error);
         aiResult.textContent = `שגיאה: ${error.message}`;
         showToast('שגיאה בעיבוד AI');
     } finally {
-        // Remove loading state
-        buttons.forEach(btn => {
-            btn.disabled = false;
-            btn.classList.remove('loading');
-        });
+        buttons.forEach(btn => { btn.disabled = false; btn.classList.remove('loading'); });
     }
 }
 
@@ -431,23 +397,15 @@ async function autoTranslateAndCopy(text) {
             body: JSON.stringify({
                 model: aiModel.value,
                 messages: [
-                    {
-                        role: 'system',
-                        content: 'You are a translator. Translate the given Hebrew text to English. Return ONLY the translation, nothing else.'
-                    },
-                    {
-                        role: 'user',
-                        content: text
-                    }
+                    { role: 'system', content: 'You are a translator. Translate the given Hebrew text to English. Return ONLY the translation, nothing else.' },
+                    { role: 'user', content: text }
                 ],
                 temperature: 0.3,
                 max_tokens: 1024
             })
         });
 
-        if (!response.ok) {
-            throw new Error('Translation API error');
-        }
+        if (!response.ok) throw new Error('Translation API error');
 
         const data = await response.json();
         const translated = data.choices[0]?.message?.content?.trim();
@@ -459,17 +417,14 @@ async function autoTranslateAndCopy(text) {
     } catch (error) {
         console.error('Auto-translate error:', error);
         showToast('שגיאה בתרגום אוטומטי');
-        if (autoCopyToggle.checked) {
-            copyToClipboard(text);
-        }
+        if (autoCopyToggle.checked) copyToClipboard(text);
     }
 }
 
 // History
 function loadHistory() {
     chrome.storage.local.get(['history'], (result) => {
-        const history = result.history || [];
-        renderHistory(history);
+        renderHistory(result.history || []);
     });
 }
 
@@ -482,20 +437,16 @@ function saveToHistory(text) {
             full: text
         });
         history = history.slice(0, 20);
-        chrome.storage.local.set({ history }, () => {
-            renderHistory(history);
-        });
+        chrome.storage.local.set({ history }, () => renderHistory(history));
     });
 }
 
 function renderHistory(history) {
     historyList.innerHTML = '';
-
     if (history.length === 0) {
         historyList.innerHTML = '<div style="color: #666; font-size: 12px;">אין היסטוריה עדיין</div>';
         return;
     }
-
     history.forEach((item) => {
         const div = document.createElement('div');
         div.className = 'history-item';
@@ -503,9 +454,7 @@ function renderHistory(history) {
             <div>${item.text}${item.full && item.full.length > 100 ? '...' : ''}</div>
             <div class="time">${item.time}</div>
         `;
-        div.addEventListener('click', () => {
-            copyToClipboard(item.full || item.text);
-        });
+        div.addEventListener('click', () => copyToClipboard(item.full || item.text));
         historyList.appendChild(div);
     });
 }
